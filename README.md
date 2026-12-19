@@ -17,7 +17,8 @@ ni fichier, ni identifiant de connexion, ni donnée personnelle.
 Elle les trouve à trois endroits :
 
 - **le cache HTTP de Steam** (`Steam/appcache/httpcache/`), quand le jeu télécharge une partie ;
-- **la mémoire du jeu**, en lecture seule, pendant que Deadlock tourne (désactivable avec `--no-memory`) ;
+- **la mémoire du jeu**, en lecture seule, pendant que Deadlock tourne (désactivable avec `--no-memory` ;
+  Windows et Linux seulement) ;
 - **le coordinateur de jeu de Valve**, avec ta session Steam, pour ton propre historique
   (40 requêtes par jour au plus, jamais pendant que tu joues ; désactivable avec `--no-gc`).
 
@@ -47,7 +48,20 @@ Lance la commande avec ton utilisateur, sans `sudo`.
 
 Pour lire la mémoire du jeu, l'installeur propose un petit utilitaire,
 `dtv-ingest-memgrant`, qui demande ton mot de passe une fois. Sans lui, lance plutôt le jeu
-par l'option de lancement Steam `~/.local/bin/dtv-ingest -- %command%`.
+par l'option de lancement Steam, avec le chemin complet :
+`/home/TON_UTILISATEUR/.local/share/dtv-ingest/dtv-ingest -- %command%`.
+
+### macOS
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/DTV-GG/dtv-ingest/master/install-macos.sh | bash
+```
+
+Pas besoin des droits administrateur. L'appli s'installe dans
+`~/Library/Application Support/dtv-ingest/`, démarre à l'ouverture de session et ajoute
+**DTV Ingest** dans `~/Applications` (Launchpad, Spotlight) pour ouvrir sa fenêtre d'état.
+Un seul binaire pour les Mac Apple Silicon et Intel. Sur macOS, elle ne lit pas la mémoire
+du jeu, et se met à jour en relançant l'installeur.
 
 ## Relier l'appli à ton compte DTV
 
@@ -73,6 +87,7 @@ ton compte Steam dépenserait deux fois son quota auprès du coordinateur de jeu
 
 - **Windows** : Paramètres → Applications → Applications installées → DTV Ingest.
 - **Linux** : `~/.local/share/dtv-ingest/uninstall-linux.sh`
+- **macOS** : `bash ~/Library/Application\ Support/dtv-ingest/uninstall-macos.sh`
 
 ## Développement
 

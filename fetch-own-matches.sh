@@ -3,10 +3,14 @@
 # Usage: curl -fsSL https://raw.githubusercontent.com/DTV-GG/dtv-ingest/master/fetch-own-matches.sh | sh
 set -eu
 
-[ "$(uname -s)" = Linux ] || { echo "Only Linux is supported; on Windows use fetch-own-matches.ps1" >&2; exit 1; }
+case "$(uname -s)" in
+    Linux) asset=dtv-ingest-ubuntu-latest ;;
+    Darwin) asset=dtv-ingest-macos ;;
+    *) echo "Only Linux and macOS are supported; on Windows use fetch-own-matches.ps1" >&2; exit 1 ;;
+esac
 
 bin=$(mktemp)
 trap 'rm -f "$bin"' EXIT
-curl -fsSL -o "$bin" https://github.com/DTV-GG/dtv-ingest/releases/latest/download/dtv-ingest-ubuntu-latest
+curl -fsSL -o "$bin" "https://github.com/DTV-GG/dtv-ingest/releases/latest/download/$asset"
 chmod +x "$bin"
 RUST_LOG=info "$bin" --own-matches
