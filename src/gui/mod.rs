@@ -8,8 +8,9 @@ use core::time::Duration;
 use std::sync::{Arc, Mutex};
 
 use iced::border;
-use iced::font::Weight;
+use iced::font::{Stretch, Weight};
 use iced::theme::Palette;
+use iced::theme::palette::Extended;
 use iced::widget::{
     Space, button, column, container, row, scrollable, space, text, text_input, tooltip,
 };
@@ -23,18 +24,44 @@ use data::{DAY_SECS, MatchRow, Snapshot, Stats, Tracker};
 
 const REFRESH_INTERVAL: Duration = Duration::from_secs(2);
 const UPDATE_CHECK_INTERVAL: Duration = Duration::from_hours(6);
-// Bundled, so the window looks the same everywhere and never depends on system fonts.
-const FONT: Font = Font::with_name("Fira Sans");
+// DTV's brand fonts, bundled so the window looks the same everywhere and never depends on
+// system fonts: Schibsted Grotesk for text, wide Anybody for titles, narrow Anybody for
+// numbers.
+const FONT: Font = Font::with_name("Schibsted Grotesk");
 const BOLD: Font = Font {
-    weight: Weight::Bold,
+    weight: Weight::Semibold,
     ..FONT
 };
+const TITLE: Font = Font {
+    weight: Weight::ExtraBold,
+    stretch: Stretch::Expanded,
+    ..Font::with_name("Anybody")
+};
+const NUMBER: Font = Font {
+    stretch: Stretch::UltraCondensed,
+    ..TITLE
+};
+
+// dtv.gg's colors: signal yellow on near-black.
+const INK: Color = color!(0x0e0e0d);
+const SIGNAL: Color = color!(0xffd400);
+const SURFACE: Color = color!(0x1b1b19);
+const SURFACE_2: Color = color!(0x252523);
+const MUTED: Color = color!(0xb3b0a8);
+const LINE: Color = Color::from_rgba(1.0, 1.0, 1.0, 0.10);
+const RADIUS: f32 = 4.0;
 
 pub(crate) fn run() -> i32 {
     let result = iced::application(App::boot, App::update, App::view)
         .title("DTV Ingest")
-        .font(include_bytes!("../../assets/fonts/FiraSans-Regular.ttf"))
-        .font(include_bytes!("../../assets/fonts/FiraSans-Bold.ttf"))
+        .font(include_bytes!(
+            "../../assets/fonts/SchibstedGrotesk-Regular.ttf"
+        ))
+        .font(include_bytes!(
+            "../../assets/fonts/SchibstedGrotesk-SemiBold.ttf"
+        ))
+        .font(include_bytes!("../../assets/fonts/Anybody-Wide.ttf"))
+        .font(include_bytes!("../../assets/fonts/Anybody-Narrow.ttf"))
         .default_font(FONT)
         .subscription(App::subscription)
         .theme(App::theme)
@@ -128,16 +155,22 @@ struct App {
 impl App {
     fn boot() -> (Self, Task<Message>) {
         let mut app = Self {
-            theme: Theme::custom(
+            theme: Theme::custom_with_fn(
                 "DTV",
-                // dtv.gg's palette: dark ground, cream text, orange actions.
+                // dtv.gg's palette: a win or a working state is yellow, never green.
                 Palette {
-                    background: color!(0x151413),
-                    text: color!(0xf7e9d5),
-                    primary: color!(0xdd6638),
-                    success: color!(0x97da79),
-                    warning: color!(0xe3a33b),
-                    danger: color!(0xf06a5e),
+                    background: INK,
+                    text: Color::WHITE,
+                    primary: SIGNAL,
+                    success: SIGNAL,
+                    warning: color!(0xffb020),
+                    danger: color!(0xff5a4e),
+                },
+                |palette| {
+                    let mut extended = Extended::generate(palette);
+                    extended.primary.base.text = INK;
+                    extended.secondary.base.color = MUTED;
+                    extended
                 },
             ),
             tracker: Arc::default(),
@@ -291,13 +324,19 @@ impl App {
         };
         let footer = row![
             text(format!("DTV Ingest v{}", env!("CARGO_PKG_VERSION")))
-                .size(11)
+                .size(12)
                 .style(text::secondary),
             space::horizontal(),
-            text(update_status).size(11).style(text::secondary),
+            text(update_status).size(12).style(text::secondary),
         ];
 
-        let mut content = column![].spacing(16).padding(20);
+        let header = row![
+            text("DTV").font(TITLE).size(22).color(SIGNAL),
+            text("INGEST").font(TITLE).size(22),
+        ]
+        .spacing(10);
+
+        let mut content = column![header].spacing(16).padding(20);
         if let Some(bar) = self.update_bar() {
             content = content.push(bar);
         }
@@ -335,7 +374,7 @@ impl App {
             column![
                 text(format!("Version {} is available", update.version))
                     .size(15)
-                    .font(BOLD),
+                    .font(TITLE),
                 detail.size(12),
             ]
             .spacing(2)
@@ -379,8 +418,8 @@ impl App {
         let mut content = row![
             status_dot(dot),
             column![
-                text(title).size(16).font(BOLD),
-                text(detail).size(13).style(text::secondary),
+                text(title).size(15).font(TITLE),
+                text(detail).size(14).style(text::secondary),
             ]
             .spacing(4)
             .width(Length::Fill),
@@ -458,8 +497,8 @@ impl App {
         let mut content = row![
             status_dot(dot),
             column![
-                text(title).size(18).font(BOLD),
-                text(detail).size(13).style(text::secondary),
+                text(title).size(17).font(TITLE),
+                text(detail).size(14).style(text::secondary),
             ]
             .spacing(4)
             .width(Length::Fill),
@@ -513,26 +552,26 @@ fn stat_card(
 ) -> Element<'static, Message> {
     container(
         column![
-            text(label).size(12).style(text::secondary),
-            text(value).size(28).font(BOLD),
-            text(hint.into()).size(11).style(text::secondary),
+            text(label).size(13).style(text::secondary),
+            text(value).size(40).font(NUMBER).line_height(1.0),
+            text(hint.into()).size(12).style(text::secondary),
         ]
-        .spacing(2),
+        .spacing(4),
     )
     .padding(16)
     .width(Length::Fill)
-    .height(Length::Fixed(104.0))
+    .height(Length::Fixed(116.0))
     .style(card)
     .into()
 }
 
 fn recent_matches(recent: &[MatchRow], now: i64) -> Element<'static, Message> {
-    let title = text("Recent matches").size(16).font(BOLD);
+    let title = text("Recent matches").size(15).font(TITLE);
 
     let body: Element<'static, Message> = if recent.is_empty() {
         container(
             column![
-                text("No matches yet").size(15).font(BOLD),
+                text("No matches yet").size(15).font(TITLE),
                 text(
                     "Play a match or open one from your match history in Deadlock. \
                      It shows up here a few seconds later."
@@ -586,12 +625,13 @@ fn match_row(m: &MatchRow, now: i64) -> Element<'static, Message> {
 
     container(
         row![
-            text(format!("Match {}", m.match_id))
-                .font(BOLD)
-                .width(Length::Fixed(150.0)),
+            text(m.match_id.to_string())
+                .font(NUMBER)
+                .size(20)
+                .width(Length::Fixed(110.0)),
             badges,
             space::horizontal(),
-            text(when).size(12).style(text::secondary),
+            text(when).size(13).style(text::secondary),
         ]
         .spacing(12)
         .align_y(Alignment::Center),
@@ -606,67 +646,65 @@ fn badge(
     explanation: &'static str,
     accent: bool,
 ) -> Element<'static, Message> {
-    let pill = container(text(label).size(11))
+    let pill = container(text(label).size(12).font(BOLD))
         .padding([2, 8])
-        .style(move |theme: &Theme| {
-            let palette = theme.extended_palette();
-            let pair = if accent {
-                palette.primary.weak
+        .style(move |_: &Theme| {
+            let (background, text) = if accent {
+                (SIGNAL, INK)
             } else {
-                palette.background.strong
+                (SURFACE_2, Color::WHITE)
             };
             container::Style {
-                background: Some(pair.color.into()),
-                text_color: Some(pair.text),
-                border: border::rounded(10),
+                background: Some(background.into()),
+                text_color: Some(text),
+                border: border::rounded(2),
                 ..container::Style::default()
             }
         });
     tooltip(
         pill,
-        container(text(explanation).size(12))
+        container(text(explanation).size(13))
             .padding(8)
-            .style(container::rounded_box),
+            .style(|_: &Theme| container::Style {
+                background: Some(SURFACE_2.into()),
+                text_color: Some(Color::WHITE),
+                border: border::rounded(RADIUS).width(1).color(LINE),
+                ..container::Style::default()
+            }),
         tooltip::Position::Top,
     )
     .into()
 }
 
 fn status_dot(color: Color) -> Element<'static, Message> {
-    container(Space::new().width(12).height(12))
+    container(Space::new().width(10).height(10))
         .style(move |_: &Theme| container::Style {
             background: Some(color.into()),
-            border: border::rounded(6),
+            border: border::rounded(5),
             ..container::Style::default()
         })
         .into()
 }
 
-fn card(theme: &Theme) -> container::Style {
-    let palette = theme.extended_palette();
+fn card(_: &Theme) -> container::Style {
     container::Style {
-        background: Some(palette.background.weakest.color.into()),
-        border: border::rounded(12)
-            .width(1)
-            .color(palette.background.weak.color),
+        background: Some(SURFACE.into()),
+        border: border::rounded(RADIUS).width(1).color(LINE),
         ..container::Style::default()
     }
 }
 
 fn update_card(theme: &Theme) -> container::Style {
-    let palette = theme.extended_palette();
     container::Style {
-        border: border::rounded(12)
-            .width(1)
-            .color(palette.primary.base.color),
+        border: border::rounded(RADIUS).width(1).color(SIGNAL),
         ..card(theme)
     }
 }
 
-fn list_row(theme: &Theme) -> container::Style {
+fn list_row(_: &Theme) -> container::Style {
     container::Style {
-        background: Some(theme.extended_palette().background.base.color.into()),
-        border: border::rounded(8),
+        background: Some(INK.into()),
+        border: border::rounded(2),
         ..container::Style::default()
     }
 }
