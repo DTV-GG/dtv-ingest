@@ -53,7 +53,6 @@ use std::io::{self, ErrorKind};
 use std::thread::sleep;
 use std::time::Instant;
 
-use sysinfo::System;
 use tracing::{debug, info, warn};
 use valveprotos::deadlock::CMsgClientToGcGetMatchMetaDataResponse;
 
@@ -69,6 +68,7 @@ const PASS_EVERY: Duration = Duration::from_mins(5);
 const PASS_REST_RATIO: u32 = 4;
 const GAME_CHECK_EVERY: Duration = Duration::from_secs(30);
 /// Larger private regions are texture and mesh data.
+#[cfg(any(windows, target_os = "linux"))]
 const MAX_REGION: usize = 1 << 30;
 /// Chunks overlap by more than two history records, so nothing is split between them.
 const CHUNK: usize = 4 << 20;
@@ -144,7 +144,7 @@ pub(crate) fn run_pass_blocking() {
 }
 
 fn find_game() -> Option<u32> {
-    game_process::find_pid(&mut System::new())
+    game_process::find_pid(&mut game_process::new_system())
 }
 
 /// Whether this process may read the game. Only one per user does, as the watcher and a
